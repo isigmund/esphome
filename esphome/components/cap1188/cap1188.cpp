@@ -46,17 +46,16 @@ void CAP1188Component::finish_setup_() {
   // Set sensitivity
   uint8_t sensitivity = 0;
   this->read_byte(CAP1188_SENSITVITY, &sensitivity);
-  sensitivity = sensitivity & 0x0f;
-  this->write_byte(CAP1188_SENSITVITY, sensitivity | this->touch_threshold_);
-
+  sensitivity = sensitivity & 0x0F;                                            // clear lower 4 bits
+  this->write_byte(CAP1188_SENSITVITY, sensitivity | this->touch_threshold_);  // set touch threshold (bits 4,5,6)
   // Allow multiple touches
   this->write_byte(CAP1188_MULTI_TOUCH, this->allow_multiple_touches_);
 
   // Have LEDs follow touches
   this->write_byte(CAP1188_LED_LINK, 0xFF);
 
-  // Speed up a bit
-  this->write_byte(CAP1188_STAND_BY_CONFIGURATION, 0x30);
+  // Speed up a bit (default 0x39 0b00111001 -> sample time 1.28ms, cycle time 70ms)
+  this->write_byte(CAP1188_STAND_BY_CONFIGURATION, 0x30);  // 0b00110000 -> sample time 320us, cycle time 35ms
 
   // Setup successful, so enable loop
   this->enable_loop();
@@ -88,9 +87,10 @@ void CAP1188Component::loop() {
   this->read_register(CAP1188_SENSOR_INPUT_STATUS, &touched, 1);
 
   if (touched) {
+    // if a touch event occured read the main register and reset the INT flag
     uint8_t data = 0;
     this->read_register(CAP1188_MAIN, &data, 1);
-    data = data & ~CAP1188_MAIN_INT;
+    data = data & ~CAP1188_MAIN_INT_BIT;  // clear the INT flag
 
     this->write_register(CAP1188_MAIN, &data, 2);
   }
